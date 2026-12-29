@@ -19,7 +19,7 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Typing :: Typed",
 ]
-dependencies = ["aiohttp>=3.11", "tzdata; sys_platform == 'win32'", "yarl>=1.17"]
+dependencies = ["aiohttp>=3.11", "tzdata", "yarl>=1.17"]
 
 [project.urls]
 Source = "https://github.com/FabianGabor/aioidokep"

@@ -7,7 +7,7 @@ import datetime as dt
 import math
 from contextlib import asynccontextmanager
 from email.utils import parsedate_to_datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 from urllib.parse import quote
 
 import aiohttp
@@ -16,6 +16,7 @@ from yarl import URL
 from .exceptions import (
     IdokepConnectionError,
     IdokepError,
+    IdokepLocationNotFoundError,
     IdokepParseError,
     IdokepRateLimitError,
 )
@@ -55,7 +56,9 @@ def _retry_after(headers: Mapping[str, str]) -> float | None:
 
 @asynccontextmanager
 async def request(
-    session: aiohttp.ClientSession, url: str | URL, **kwargs: Any
+    session: aiohttp.ClientSession,
+    url: str | URL,
+    headers: Mapping[str, str] | None = None,
 ) -> AsyncGenerator[aiohttp.ClientResponse]:
     """
     Download anything from Időkép with the errors of this library.
@@ -63,7 +66,9 @@ async def request(
     Reading the response inside of the context is covered as well.
     """
     try:
-        async with session.get(url, timeout=_REQUEST_TIMEOUT, **kwargs) as response:
+        async with session.get(
+            url, headers=headers, timeout=_REQUEST_TIMEOUT
+        ) as response:
             if response.status == _HTTP_TOO_MANY_REQUESTS:
                 raise IdokepRateLimitError(_retry_after(response.headers))
             response.raise_for_status()
@@ -111,7 +116,12 @@ class IdokepClient:
 
     @staticmethod
     def _url(module: str, location: str) -> str:
-        return f"{API_URL}/{module}/{quote(canonical_location(location), safe='')}/"
+        name = canonical_location(location)
+        # These would be another address, not a name.
+        if name in {"", ".", ".."}:
+            msg = f"Not a location: {location!r}"
+            raise IdokepLocationNotFoundError(msg)
+        return f"{API_URL}/{module}/{quote(name, safe='')}/"
 
     async def _get[T](self, url: str, parse: Callable[[str], T]) -> T:
         """Download and parse a response, the latter outside of the event loop."""

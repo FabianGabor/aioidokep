@@ -42,10 +42,10 @@ asyncio.run(main())
 | Method | Returns |
 | --- | --- |
 | `get_current(location)` | temperature, weather and alert levels (`CurrentWeather`) |
-| `get_forecast(location)` | 36 hours, 21 days, phenomena, sunrise and sunset (`Forecast`) |
+| `get_forecast(location)` | about 36 hours, 21 days, phenomena, sunrise and sunset (`Forecast`) |
 | `get_station(user)` | the newest measurements of a user's station (`Station`) |
 
-The results are typed dictionaries. `condition` uses the weather conditions of Home Assistant (`sunny`, `rainy`, …), `condition_hu` the words of Időkép.
+The results are typed dictionaries. `condition` uses the weather conditions of Home Assistant (`sunny`, `rainy`, …), `condition_hu` the words of Időkép. A clear night is `sunny` too (Időkép calls both „derült”); use the sun times to tell them apart.
 
 Responses may be cached for 5 minutes, so don't ask more often.
 
@@ -60,7 +60,7 @@ All are subclasses of `IdokepError`:
 
 A missing or implausible value is `None`, never an estimate. In particular:
 
-- An unreadable alert level is `None`, not `"none"`; `alerts_complete` tells whether "no alert" can be claimed.
+- An unreadable alert level is `None`, not `"none"`, and a type without any readable level is missing from `alert_levels`. If nothing is readable, `alerts` is `None`; `alerts_complete` tells whether "no alert" can be claimed.
 - An unknown icon code gives no condition and is logged once.
 - The API has no usable amount of precipitation, only its chance per hour. Its hourly `rain` is just 0 or 1 and contradicts the weather of the same hour, so it is left out.
 - For an unknown place the API returns an error, but it calls every district "Budapest". `resolved_location()` gives the right name.

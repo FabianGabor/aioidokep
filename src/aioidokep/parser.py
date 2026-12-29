@@ -611,7 +611,14 @@ def parse_station(content: str, now: dt.datetime | None = None) -> Station:
     """
     payload = _parse_api(content)
     station_id = payload.get("id")
-    if not isinstance(station_id, int | str) or not (text := str(station_id).strip()):
+    if isinstance(station_id, bool) or not isinstance(station_id, int | str | None):
+        msg = "Unreadable station ID in the API response"
+        raise IdokepParseError(msg)
+    if "id" not in payload:
+        msg = "No station found in the API response"
+        raise IdokepParseError(msg)
+    # Időkép answers an unknown user with an empty ID.
+    if station_id is None or not (text := str(station_id).strip()):
         msg = "The user has no weather station"
         raise IdokepStationNotFoundError(msg)
     records = payload.get("data")

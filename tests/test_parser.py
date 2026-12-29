@@ -532,10 +532,13 @@ def test_parse_station_tolerates_a_fast_clock_and_text_timestamps() -> None:
         (_station(id=""), IdokepStationNotFoundError),
         (_station(id=None), IdokepStationNotFoundError),
         (_station(data=None), IdokepParseError),
+        (_station(id=False), IdokepParseError),
+        ('{"data": []}', IdokepParseError),
         ("<html>", IdokepParseError),
     ],
 )
 def test_parse_station_invalid(content: str, error: type[Exception]) -> None:
     """Unknown users and unreadable responses are errors."""
-    with pytest.raises(error):
+    with pytest.raises(error) as raised:
         parse_station(content, NOW)
+    assert type(raised.value) is error
