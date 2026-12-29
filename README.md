@@ -65,6 +65,10 @@ A missing or implausible value is `None`, never an estimate. In particular:
 - The API has no usable amount of precipitation, only its chance per hour. Its hourly `rain` is just 0 or 1 and contradicts the weather of the same hour, so it is left out.
 - For an unknown place the API returns an error, but it calls every district "Budapest". `resolved_location()` gives the right name.
 
+## Versions
+
+Versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0 a minor version may contain breaking changes, so pin the version.
+
 ## Development
 
 ```sh
