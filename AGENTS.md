@@ -25,5 +25,6 @@ aioidokep: async client for the JSON API of Időkép's Android app, used by [ha-
 - Missing optional values → `None`; an item without a believable time (0 or before 2020) is left out. Missing required data (current temperature, the city, both the hours and the days) → `IdokepParseError`. An unknown place → `IdokepLocationNotFoundError`.
 - `SKY_TITLES` only holds codes that Időkép itself lists (source in the comment). An unknown code logs one warning and maps to `None`; don't derive it from similar codes.
 - Unknown condition text logs one warning and maps to `None`. Add new texts to `CONDITION_MAP` lowercase and single-spaced.
+- The type of a phenomenon comes from the name of its icon (`warn_icon`), never from words in its text. `PHENOMENON_TYPES` only holds icons that were seen; another one logs one warning and is `general`. The icons in `forecast_budapest.json` were added later; the one of the fog is known only from the website.
 - An unreadable alert level is `None`, never "none".
 - Budapest districts exist only under `Budapest XI. ker`, which `canonical_location` produces from other spellings; the API names their city "Budapest" (`resolved_location`).

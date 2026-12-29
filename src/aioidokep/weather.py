@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 from typing import TYPE_CHECKING, Any
 
 from .alerts import parse_alerts
 from .conditions import map_condition, sky_title
 from .exceptions import IdokepParseError
+from .unknown import report_unknown
 from .values import (
     read_int_between,
     read_object,
@@ -27,47 +29,35 @@ if TYPE_CHECKING:
         SunTimes,
     )
 
-ALERT_TYPE_MAP: dict[str, str] = {
-    "ónos eső": "freezing_rain",
-    "ónosesőre": "freezing_rain",
-    "vihar": "storm",
-    "zivatar": "thunderstorm",
-    "szél": "wind",
-    "hó": "snow",
-    "havazás": "snow",
-    "eső": "rain",
-    "köd": "fog",
-    "hőség": "heat",
-    "hideg": "cold",
-    "fagy": "frost",
+# The phenomena of the days by the name of Időkép's icon, because the text is free
+# wording. Only icons that were seen; "kod" and "nagymennyisegu_eso" ("Sok eső") are
+# from the website, which uses the same names. Any other one is "general", never a
+# guess from its text.
+PHENOMENON_TYPES: dict[str, str] = {
+    "hidegfront_eros_szel": "cold_front",
+    "hidegfront_fejfajas": "cold_front",
+    "kod": "fog",
+    "melegfront_fejfajas": "warm_front",
+    "nagymennyisegu_eso": "rain",
+    "szeles_nap": "wind",
 }
-# Checked before ALERT_TYPE_MAP: "Hidegfront erős széllel" is a front, not wind.
-_DAILY_WARNING_TYPES: tuple[tuple[str, str], ...] = (
-    ("hidegfront", "cold_front"),
-    ("melegfront", "warm_front"),
-    ("szeles", "wind"),
-    ("havazás", "snow"),
-)
+# The file name in an address, without the extension and the query.
+_ICON_NAME = re.compile(r"^(?:[^?#]*/)?([^/?#.]*).*$", re.DOTALL)
 # Plausible limit of the hourly forecast in km/h.
 _MAX_WIND_SPEED = 300
 _MAX_BEARING = 360
 _MAX_PERCENT = 100
 
 
-def _alert_type(description: str) -> str:
-    lowered = description.lower()
-    for hungarian, english in ALERT_TYPE_MAP.items():
-        if hungarian in lowered:
-            return english
-    return "general"
-
-
-def _warning_type(description: str) -> str:
-    lowered = description.lower()
-    for hungarian, english in _DAILY_WARNING_TYPES:
-        if hungarian in lowered:
-            return english
-    return _alert_type(description)
+def _phenomenon_type(icon: str | None, description: str) -> str:
+    """Return the type of a phenomenon by the address of its icon."""
+    if icon is None:
+        return "general"
+    name = _ICON_NAME.sub(r"\1", icon)
+    if (phenomenon := PHENOMENON_TYPES.get(name)) is None:
+        report_unknown("phenomenon icon", name, description)
+        return "general"
+    return phenomenon
 
 
 def parse_current(content: str) -> CurrentWeather:
@@ -139,7 +129,11 @@ def parse_forecast(content: str) -> Forecast:
         }
         if text := read_text(item.get("warn_text")):
             warnings.append(
-                {"date": day, "type": _warning_type(text), "description": text}
+                {
+                    "date": day,
+                    "type": _phenomenon_type(read_text(item.get("warn_icon")), text),
+                    "description": text,
+                }
             )
     if not hourly and not daily:
         msg = "No forecast found in the API response"
