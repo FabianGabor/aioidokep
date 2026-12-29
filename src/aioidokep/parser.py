@@ -343,7 +343,7 @@ def _int_between(value: Any, low: int, high: int) -> int | None:
     return number if number is not None and low <= number <= high else None
 
 
-def _temperature(value: Any) -> float | None:
+def read_temperature(value: Any) -> float | None:
     """Return a temperature; they are whole numbers, but nothing guarantees that."""
     if isinstance(value, bool) or not isinstance(value, int | float | str):
         return None
@@ -498,7 +498,7 @@ def _parse_alerts(alert: Any) -> Alerts | None:
 def parse_current(content: str) -> CurrentWeather:
     """Parse the current weather and the alerts (/current_weather/<location>/)."""
     payload = _parse_api(content)
-    if (temperature := _temperature(payload.get("temp"))) is None:
+    if (temperature := read_temperature(payload.get("temp"))) is None:
         msg = "No current temperature found in the API response"
         raise IdokepParseError(msg)
     title = _sky_title(payload)
@@ -517,7 +517,7 @@ def _parse_hour(item: dict[str, Any]) -> HourlyForecast | None:
     bearing = _int_between(item.get("wind_direction"), 0, _MAX_BEARING)
     return {
         "datetime": time.isoformat(),
-        "temperature": _temperature(item.get("temp")),
+        "temperature": read_temperature(item.get("temp")),
         "condition": map_condition(_sky_title(item)),
         "precipitation_probability": _int_between(
             item.get("rain_percentage"), 0, _MAX_PERCENT
@@ -552,8 +552,8 @@ def parse_forecast(content: str) -> Forecast:
         daily.append(
             {
                 "datetime": day,
-                "temperature": _temperature(item.get("temp_max")),
-                "templow": _temperature(item.get("temp_min")),
+                "temperature": read_temperature(item.get("temp_max")),
+                "templow": read_temperature(item.get("temp_min")),
                 "condition": map_condition(_sky_title(item)),
             }
         )
