@@ -9,6 +9,7 @@ aioidokep: async client for the JSON API of Időkép's Android app, used by [ha-
 - Code, comments, documentation and commit messages are English; PR titles and descriptions and workflow step names are Hungarian.
 - **Conventional Commits are mandatory** for commit subjects, PR titles and squash titles (PR title plus ` (#<number>)`). Run `git config core.hooksPath .githooks` once per clone.
 - Branches start from `main` and are squash-merged into it.
+- Versions follow [Semantic Versioning](https://semver.org/) (maintainer decision, 2026-12-29). The public API is what `__init__.py` exports, with the fields and meaning of the results: a breaking change (`feat!`, `fix!`) raises the major version, `feat` the minor, `fix` the patch. Before 1.0.0 a breaking change raises the minor version.
 - Releases: raise the version with `uv version`, merge it, then publish a GitHub release with the tag `v<version>`; `release.yml` uploads it to PyPI. **Only with the maintainer's explicit approval**: a version on PyPI can't be replaced.
 - Pin GitHub Actions to a full commit SHA with a version comment, and pass `${{ }}` values to scripts through `env:`.
 
