@@ -20,6 +20,7 @@ from aioidokep import (
     IdokepParseError,
     IdokepRateLimitError,
     IdokepStationNotFoundError,
+    request,
 )
 from aioidokep import client as client_module
 
@@ -103,6 +104,27 @@ async def test_not_found(api: Api, client: IdokepClient) -> None:
     api.response = {"text": '{"id": "", "data": []}'}
     with pytest.raises(IdokepStationNotFoundError):
         await client.get_station("nincsilyen")
+
+
+@pytest.mark.parametrize("location", ["", "  ", ".", ".."])
+async def test_empty_location(api: Api, client: IdokepClient, location: str) -> None:
+    """Such a name must not lead to another address."""
+    with pytest.raises(IdokepLocationNotFoundError):
+        await client.get_current(location)
+    assert api.paths == []
+
+
+async def test_request_headers(api: Api) -> None:
+    """Other files of Időkép can be downloaded with the same errors."""
+    async with aiohttp.ClientSession() as session:
+        async with request(
+            session, f"{client_module.API_URL}/x", {"User-Agent": "teszt"}
+        ) as response:
+            assert response.request_info.headers["User-Agent"] == "teszt"
+        api.response = {"status": 403}
+        with pytest.raises(IdokepConnectionError):
+            async with request(session, f"{client_module.API_URL}/x"):
+                pass
 
 
 async def test_unforeseen_parser_failure(
