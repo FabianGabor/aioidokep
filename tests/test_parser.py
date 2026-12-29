@@ -235,23 +235,56 @@ def test_parse_forecast_invalid(changes: dict) -> None:
         parse_forecast(_forecast(**changes))
 
 
+ICONS = "https://androidapi.idokep.hu/images/elore3/figyikonok"
+
+
+def _phenomenon_type(icon: object, text: str) -> str:
+    days = [{"time": "1797548400", "warn_icon": icon, "warn_text": f" {text} "}]
+    [warning] = parse_forecast(_forecast(next_days=days))["daily_warnings"]
+    assert (warning["date"], warning["description"]) == ("2026-12-18", text)
+    return warning["type"]
+
+
 @pytest.mark.parametrize(
-    ("text", "expected"),
+    ("icon", "text", "expected"),
     [
-        ("Hidegfront erős széllel", "cold_front"),
-        ("Melegfront", "warm_front"),
-        ("Szeles nap", "wind"),
-        ("Intenzív havazás", "snow"),
-        ("Köd", "fog"),
-        ("Homokvihar?", "storm"),
-        ("Ismeretlen", "general"),
+        (f"{ICONS}/hidegfront_eros_szel.png", "Hidegfront erős széllel", "cold_front"),
+        (f"{ICONS}/hidegfront_fejfajas.png", "Hidegfront", "cold_front"),
+        (f"{ICONS}/melegfront_fejfajas.png", "Melegfront", "warm_front"),
+        (f"{ICONS}/szeles_nap.png", "Szeles nap", "wind"),
+        (f"{ICONS}/kod.png", "Köd", "fog"),
+        (f"{ICONS}/nagymennyisegu_eso.png", "Sok eső", "rain"),
+        # Only the name counts, not the wording, the place or the format.
+        ("/assets/alertIcons/szeles_nap.svg?v=2", "Jégeső", "wind"),
+        ("szeles_nap", "Szeles nap", "wind"),
     ],
 )
-def test_warning_types(text: str, expected: str) -> None:
-    """Phenomena are typed by their Hungarian text."""
-    days = [{"time": "1797548400", "warn_text": f" {text} "}]
-    [warning] = parse_forecast(_forecast(next_days=days))["daily_warnings"]
-    assert warning == {"date": "2026-12-18", "type": expected, "description": text}
+def test_phenomenon_types(icon: str, text: str, expected: str) -> None:
+    """Phenomena are typed by the icon of Időkép."""
+    assert _phenomenon_type(icon, text) == expected
+
+
+@pytest.mark.parametrize("icon", [None, "", 5, ["szeles_nap.png"]])
+def test_phenomenon_without_icon(
+    icon: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The type isn't guessed from the text."""
+    assert _phenomenon_type(icon, "Szeles nap") == "general"
+    assert not caplog.records
+
+
+@pytest.mark.parametrize(
+    "icon", [f"{ICONS}/jegeso.png", f"{ICONS}/", "https://[x/a.png"]
+)
+def test_phenomenon_with_unknown_icon(
+    icon: str, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An unknown icon is reported once, with the text that belongs to it."""
+    monkeypatch.setattr(unknown, "_reported", set())
+    assert _phenomenon_type(icon, "Jégeső") == "general"
+    assert _phenomenon_type(icon, "Szeles nap") == "general"
+    [record] = caplog.records
+    assert "(Jégeső)" in record.getMessage()
 
 
 @pytest.mark.parametrize(
