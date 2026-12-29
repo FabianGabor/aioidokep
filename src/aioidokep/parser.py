@@ -213,6 +213,8 @@ _MAX_PERCENT = 100
 _MAX_TEMPERATURE = 60
 # Older measurements are not current any more; stations report every few minutes.
 MAX_MEASUREMENT_AGE = dt.timedelta(hours=1)
+# Anything earlier is not a time but a missing value, usually 0.
+_EARLIEST_TIME = dt.datetime(2020, 1, 1, tzinfo=dt.UTC)
 _MAX_CLOCK_DRIFT = dt.timedelta(minutes=10)
 _BUDAPEST_DISTRICTS: tuple[str, ...] = (
     *("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"),
@@ -363,13 +365,14 @@ def _text_value(value: Any) -> str | None:
 
 
 def _api_time(value: Any) -> dt.datetime | None:
-    """Return a Unix time of the API in Hungarian time."""
+    """Return a Unix time of the API in Hungarian time, None if it can't be one."""
     if (timestamp := _int_value(value)) is None:
         return None
     try:
-        return dt.datetime.fromtimestamp(timestamp, BUDAPEST_TZ)
+        time = dt.datetime.fromtimestamp(timestamp, BUDAPEST_TZ)
     except OverflowError, OSError, ValueError:
         return None
+    return time if time >= _EARLIEST_TIME else None
 
 
 def _api_items(value: Any) -> list[dict[str, Any]]:
@@ -583,16 +586,10 @@ def parse_forecast(content: str) -> Forecast:
 
 def _measured_at(record: Any, now: dt.datetime) -> dt.datetime | None:
     """Return the time of a station record, None if it has no believable one."""
-    timestamp = (
-        _int_value(record.get("timestamp")) if isinstance(record, dict) else None
-    )
-    if timestamp is None:
+    time = _api_time(record.get("timestamp")) if isinstance(record, dict) else None
+    if time is None or time > now + _MAX_CLOCK_DRIFT:
         return None
-    try:
-        measured_at = dt.datetime.fromtimestamp(timestamp, dt.UTC)
-    except OverflowError, OSError, ValueError:
-        return None
-    return measured_at if measured_at <= now + _MAX_CLOCK_DRIFT else None
+    return time.astimezone(dt.UTC)
 
 
 def _measurement(value: Any, low: float, high: float) -> float | None:
