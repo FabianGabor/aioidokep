@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-  # Called by release.yml after a merge into dev or main.
+  # Called by release.yml after a merge into beta or main.
   workflow_call:
   workflow_dispatch:
 
@@ -13,7 +13,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# The rulesets of dev and main require these checks by their job names; keep them in sync.
+# The rulesets of dev, beta and main require these checks by their job names; keep them in sync.
 jobs:
   lint:
     name: Lint and type check

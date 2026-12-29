@@ -121,7 +121,7 @@ def test_minimum_version_must_be_stable(tmp_path: Path, version: str) -> None:
 def test_release_cycle(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Follow dev and main with release commits that only the tags reach."""
+    """Follow beta and main with release commits that only the tags reach."""
 
     def git(*args: str) -> None:
         subprocess.run(  # noqa: S603
@@ -162,19 +162,23 @@ def test_release_cycle(
     }
     git("tag", "v0.1.0")
 
-    git("checkout", "-b", "dev")
+    git("checkout", "-b", "beta")
     commit("ci: no change in the package")
     assert run("beta") == {"release": "false"}
     commit("fix: second")
     assert run("beta")["version"] == "0.1.1-beta.1"
     tag("v0.1.1-beta.1")
     assert run("beta") == {"release": "false"}
+    git("checkout", "-b", "dev")
     commit("feat: third")
+    commit("fix: another one in the same beta")
+    git("checkout", "beta")
+    git("merge", "--no-ff", "-m", "chore(release): beta (#8)", "dev")
     assert run("beta")["version"] == "0.2.0-beta.1"
     tag("v0.2.0-beta.1")
 
     git("checkout", "main")
-    git("merge", "--no-ff", "-m", "chore(release): third (#9)", "dev")
+    git("merge", "--no-ff", "-m", "chore(release): third (#9)", "beta")
     assert run("stable") == {
         "release": "true",
         "version": "0.2.0",
@@ -183,7 +187,7 @@ def test_release_cycle(
     tag("v0.2.0")
     assert run("stable") == {"release": "false"}
 
-    git("checkout", "dev")
+    git("checkout", "beta")
     assert run("beta") == {"release": "false"}
     commit("fix: fourth")
     assert run("beta")["version"] == "0.2.1-beta.1"
