@@ -117,7 +117,7 @@ def test_parse_forecast_fixture() -> None:
     assert forecast["location_name"] == "Budapest"
     assert forecast["short_forecast"] == "Melegfronti tünetek jelentkezhetnek"
     assert forecast["hourly_forecast"][1] == {
-        "datetime": "2026-12-18T18:00:00+01:00",
+        "datetime": dt.datetime(2026, 12, 18, 17, tzinfo=dt.UTC),
         "temperature": 7,
         "condition": "cloudy",
         "precipitation_probability": 0,
@@ -167,9 +167,12 @@ def test_parse_forecast_skips_bad_values() -> None:
         _forecast(next_hours=hours, next_days=None, forecast_text=None)
     )
     bad, calm = forecast["hourly_forecast"]
-    assert set(bad.values()) == {"2026-12-18T17:00:00+01:00", None}
+    assert set(bad.values()) == {
+        dt.datetime(2026, 12, 18, 16, tzinfo=dt.UTC),
+        None,
+    }
     assert calm == {
-        "datetime": "2026-12-18T18:00:00+01:00",
+        "datetime": dt.datetime(2026, 12, 18, 17, tzinfo=dt.UTC),
         "temperature": None,
         "condition": "cloudy",
         "precipitation_probability": 0,
@@ -209,9 +212,11 @@ def test_parse_forecast_repeated_hour() -> None:
     """The hour repeated when summer time ends is a different time."""
     hours = [{"time": 1792886400 + 3600 * n, "temp": n} for n in range(2)]
     forecast = parse_forecast(_forecast(next_hours=hours))["hourly_forecast"]
-    assert [hour["datetime"] for hour in forecast] == [
-        "2026-10-25T02:00:00+02:00",
-        "2026-10-25T02:00:00+01:00",
+    first, second = (hour["datetime"] for hour in forecast)
+    assert second - first == dt.timedelta(hours=1)
+    assert [hour["datetime"].isoformat() for hour in forecast] == [
+        "2026-10-25T00:00:00+00:00",
+        "2026-10-25T01:00:00+00:00",
     ]
 
 

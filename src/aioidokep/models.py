@@ -9,9 +9,9 @@ if TYPE_CHECKING:
 
 
 class HourlyForecast(TypedDict):
-    """Forecast of one hour."""
+    """Forecast of one hour, with its beginning in UTC."""
 
-    datetime: str
+    datetime: dt.datetime
     temperature: float | None
     condition: str | None
     precipitation_probability: int | None
@@ -20,7 +20,7 @@ class HourlyForecast(TypedDict):
 
 
 class DailyForecast(TypedDict):
-    """Forecast of one day; the datetime is the date in Hungary."""
+    """Forecast of one day; the datetime is the date in Hungary (ISO)."""
 
     datetime: str
     temperature: float | None
