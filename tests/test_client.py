@@ -20,11 +20,12 @@ from aioidokep import (
     IdokepParseError,
     IdokepRateLimitError,
     IdokepStationNotFoundError,
-    request,
 )
 from aioidokep import client as client_module
 
 from .conftest import FROZEN_TIME, load_fixture
+
+URLS = ("API_URL", "OBSERVATIONS_URL", "RADAR_IMAGE_URL", "RADAR_VIDEO_URL")
 
 
 class Api:
@@ -35,10 +36,12 @@ class Api:
         self.response: dict[str, object] = {"text": "{}"}
         self.delay = 0.0
         self.paths: list[str] = []
+        self.user_agent = ""
 
     async def handle(self, request: web.Request) -> web.Response:
         """Serve the response that the test set."""
         self.paths.append(request.raw_path)
+        self.user_agent = request.headers["User-Agent"]
         await asyncio.sleep(self.delay)
         return web.Response(**self.response)
 
@@ -50,7 +53,8 @@ async def api(monkeypatch: pytest.MonkeyPatch) -> AsyncGenerator[Api]:
     app = web.Application()
     app.router.add_get("/{path:.*}", api.handle)
     async with TestServer(app) as server:
-        monkeypatch.setattr(client_module, "API_URL", str(server.make_url("/api")))
+        for name in URLS:
+            monkeypatch.setattr(client_module, name, str(server.make_url(f"/{name}")))
         yield api
 
 
@@ -68,9 +72,9 @@ async def test_get_current(api: Api, client: IdokepClient) -> None:
     await client.get_current("a/../b?c&d")
     await client.get_current("Budapest XI. kerület")
     assert api.paths == [
-        "/api/current_weather/P%C3%A9cs/",
-        "/api/current_weather/a%2F..%2Fb%3Fc%26d/",
-        "/api/current_weather/Budapest%20XI.%20ker/",
+        "/API_URL/current_weather/P%C3%A9cs/",
+        "/API_URL/current_weather/a%2F..%2Fb%3Fc%26d/",
+        "/API_URL/current_weather/Budapest%20XI.%20ker/",
     ]
 
 
@@ -82,7 +86,7 @@ async def test_get_forecast(api: Api, client: IdokepClient) -> None:
         37,
         21,
     )
-    assert api.paths == ["/api/weather/Budapest/"]
+    assert api.paths == ["/API_URL/weather/Budapest/"]
 
 
 async def test_get_station(api: Api, client: IdokepClient) -> None:
@@ -91,7 +95,7 @@ async def test_get_station(api: Api, client: IdokepClient) -> None:
     assert (await client.get_station("a/b&c=é"))["place"] == "Pécs"
     [path] = api.paths
     assert path == (
-        "/api/station_measurements/&user=a%2Fb%26c%3D%C3%A9"
+        "/API_URL/station_measurements/&user=a%2Fb%26c%3D%C3%A9"
         "&fields=hom,p,szelirany,szelero,szellokes,rh,csap1,csap24"
     )
 
@@ -114,17 +118,34 @@ async def test_empty_location(api: Api, client: IdokepClient, location: str) -> 
     assert api.paths == []
 
 
-async def test_request_headers(api: Api) -> None:
-    """Other files of Időkép can be downloaded with the same errors."""
-    async with aiohttp.ClientSession() as session:
-        async with request(
-            session, f"{client_module.API_URL}/x", {"User-Agent": "teszt"}
-        ) as response:
-            assert response.request_info.headers["User-Agent"] == "teszt"
-        api.response = {"status": 403}
-        with pytest.raises(IdokepConnectionError):
-            async with request(session, f"{client_module.API_URL}/x"):
-                pass
+async def test_get_observations(api: Api, client: IdokepClient) -> None:
+    """The website refuses everything that is not a browser."""
+    api.response = {"text": load_fixture("observations.json")}
+    assert len(await client.get_observations()) == 3
+    assert api.paths == ["/OBSERVATIONS_URL"]
+    assert "Mozilla" in api.user_agent
+    api.response = {"text": "<html>"}
+    with pytest.raises(IdokepParseError):
+        await client.get_observations()
+
+
+async def test_get_radar(api: Api, client: IdokepClient) -> None:
+    """The files are returned as they are."""
+    api.response = {"body": b"\xff\xd8"}
+    assert await client.get_radar_image() == b"\xff\xd8"
+    assert await client.get_radar_video() == b"\xff\xd8"
+    assert api.paths == ["/RADAR_IMAGE_URL", "/RADAR_VIDEO_URL"]
+    assert "Mozilla" in api.user_agent
+    api.response = {"status": 403}
+    with pytest.raises(IdokepConnectionError):
+        await client.get_radar_image()
+
+
+async def test_api_gets_the_own_user_agent(api: Api, client: IdokepClient) -> None:
+    """Only the website gets the user agent of a browser."""
+    api.response = {"text": load_fixture("current_budapest.json")}
+    await client.get_current("Budapest")
+    assert "Mozilla" not in api.user_agent
 
 
 async def test_unforeseen_parser_failure(

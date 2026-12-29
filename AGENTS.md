@@ -2,7 +2,7 @@
 
 aioidokep: async client for the JSON API of Időkép's Android app, used by [ha-idokep-hu](https://github.com/FabianGabor/ha-idokep-hu) (Home Assistant). Findings about the API are in `.github/project-memory.md` of that repository.
 
-- `client.py` downloads, `parser.py` holds pure parsers of the response texts, `models.py` the `TypedDict`s, `exceptions.py` the errors. `__init__.py` lists the public names; changing or removing one is a breaking change.
+- `client.py` downloads, `parser.py` holds pure parsers of the API's responses, `website.py` the addresses and the parser of the website's files (map observations, radar), `models.py` the `TypedDict`s, `exceptions.py` the errors. `__init__.py` lists the public names; changing or removing one is a breaking change.
 - No Home Assistant imports. Never create an `aiohttp.ClientSession`, and never block or parse in the event loop.
 - Never parse HTML and never guess: a missing or implausible value is `None`, missing required data an `IdokepParseError`. `SKY_TITLES` only holds codes that Időkép itself lists.
 - Checks before committing: the commands under „Development” in `README.md`. Tests never use the network; `FROZEN_TIME` is when the fixtures were captured. Every change needs tests with edge cases.
