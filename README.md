@@ -1,6 +1,6 @@
 # aioidokep
 
-Async Python client for the weather data of [Időkép](https://www.idokep.hu/) in Hungary: current weather, alerts, hourly and daily forecast, and the measurements of private weather stations. It reads the JSON API of Időkép's Android app and never parses web pages.
+Async Python client for the weather data of [Időkép](https://www.idokep.hu/) in Hungary: current weather, alerts, hourly and daily forecast, and the measurements of private weather stations. It also downloads the observations and the radar of Hungary. It reads the JSON API of Időkép's Android app and ready-made files of the website, and never parses web pages.
 
 It is made for the [Időkép integration of Home Assistant](https://github.com/FabianGabor/ha-idokep-hu), but has no dependency on Home Assistant.
 
@@ -44,10 +44,15 @@ asyncio.run(main())
 | `get_current(location)` | temperature, weather and alert levels (`CurrentWeather`) |
 | `get_forecast(location)` | about 36 hours, 21 days, phenomena, sunrise and sunset (`Forecast`) |
 | `get_station(user)` | the newest measurements of a user's station (`Station`) |
+| `get_observations()` | observations on the map in the last hour or so (`Observation`) |
+| `get_radar_image()` | the latest radar image, as the bytes of a JPEG file |
+| `get_radar_video()` | the radar video, as the bytes of an MP4 file |
 
 The results are typed dictionaries. `condition` uses the weather conditions of Home Assistant (`sunny`, `rainy`, …), `condition_hu` the words of Időkép. A clear night is `sunny` too (Időkép calls both „derült”); use the sun times to tell them apart.
 
 Responses may be cached for 5 minutes, so don't ask more often.
+
+`location_page_url()` and `station_page_url()` return links to the website for people to open. The website refuses its files without a browser's user agent, so the last three methods send one; the API gets the user agent of your session.
 
 ## Errors
 
@@ -67,9 +72,11 @@ A missing or implausible value is `None`, never an estimate. In particular:
 
 ## Versions
 
-Versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0 a minor version may contain breaking changes, so pin the version.
+Versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0 a minor version may contain breaking changes, so pin the version. Betas are published as pre-releases (`0.2.0b1`), which `pip` installs only on request: `pip install --pre aioidokep`.
 
 ## Development
+
+Pull requests go to the `dev` branch.
 
 ```sh
 uv sync --locked
