@@ -12,18 +12,13 @@ from aioidokep import (
     IdokepLocationNotFoundError,
     IdokepParseError,
     IdokepStationNotFoundError,
-    parser,
+    unknown,
 )
-from aioidokep.parser import (
-    STATION_FIELDS,
-    canonical_location,
-    location_matches,
-    map_condition,
-    parse_current,
-    parse_forecast,
-    parse_station,
-    resolved_location,
-)
+from aioidokep.alerts import API_ALERT_TYPES
+from aioidokep.conditions import SKY_TITLES, map_condition
+from aioidokep.locations import canonical_location, location_matches, resolved_location
+from aioidokep.station import STATION_FIELDS, parse_station
+from aioidokep.weather import parse_current, parse_forecast
 
 from .conftest import FROZEN_TIME, change, load_fixture
 
@@ -66,7 +61,7 @@ def test_unknown_sky_is_logged_once(
     caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The code is needed for extending the table."""
-    monkeypatch.setattr(parser, "_unknown_skies", set())
+    monkeypatch.setattr(unknown, "_reported", set())
     for _ in range(2):
         parse_current('{"sky": "888", "temp": 1}')
     assert caplog.text.count("Unknown Időkép sky code '888'") == 1
@@ -74,7 +69,7 @@ def test_unknown_sky_is_logged_once(
 
 def test_every_sky_has_a_condition() -> None:
     """The table only contains texts that map to a condition."""
-    assert all(map_condition(title) for title in parser.SKY_TITLES.values())
+    assert all(map_condition(title) for title in SKY_TITLES.values())
 
 
 @pytest.mark.parametrize(
@@ -271,7 +266,7 @@ def test_map_condition(text: str | None, expected: str | None) -> None:
 
 def test_map_condition_unknown_warns_once(caplog: pytest.LogCaptureFixture) -> None:
     """Unknown conditions return None and are only logged once."""
-    parser._unknown_conditions.discard("ufo")
+    unknown._reported.discard(("weather condition", "ufo"))
     with caplog.at_level(logging.WARNING):
         assert map_condition("UFO") is None
         assert map_condition("ufo") is None
@@ -350,7 +345,7 @@ def _levels(content: str) -> dict:
 def test_parse_alert_levels_fixture() -> None:
     """All types are read; those listed only for today have no current level."""
     levels = _levels(load_fixture("current_budapest.json"))
-    assert set(levels) == set(parser.API_ALERT_TYPES.values())
+    assert set(levels) == set(API_ALERT_TYPES.values())
     assert levels["fog"] == {"level": "yellow", "now": None, "today": "yellow"}
     assert levels["wind"] == {"level": "none", "now": "none", "today": "none"}
 
@@ -394,7 +389,7 @@ def test_parse_alert_levels_skips_odd_entries(
     caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Odd entries are skipped, unknown types are logged once, duplicates merged."""
-    monkeypatch.setattr(parser, "_unknown_alert_types", set())
+    monkeypatch.setattr(unknown, "_reported", set())
     content = _alerts(
         None,
         [
@@ -422,7 +417,7 @@ def test_parse_alert_levels_skips_odd_entries(
 
 def test_alert_does_not_make_a_missing_level_known() -> None:
     """The current level may be higher than the known one of the day."""
-    today = [{"type": code, "level": 0} for code in parser.API_ALERT_TYPES]
+    today = [{"type": code, "level": 0} for code in API_ALERT_TYPES]
     now = today[:5]
     windy = [*today, {"type": "szel", "level": 1}]
     without_wind = [item for item in now if item["type"] != "szel"]
@@ -432,7 +427,7 @@ def test_alert_does_not_make_a_missing_level_known() -> None:
 
 def test_alert_text_describes_a_single_alert() -> None:
     """The sentence of Időkép is about all alerts, so it is only used for one."""
-    today = [{"type": code, "level": 0} for code in parser.API_ALERT_TYPES]
+    today = [{"type": code, "level": 0} for code in API_ALERT_TYPES]
     now = today[:5]
     calm = parse_current(_alerts(now, today, " "))["alerts"]
     assert calm["alerts"] == []

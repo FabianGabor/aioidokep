@@ -2,7 +2,7 @@
 
 aioidokep: async client for the JSON API of Időkép's Android app, used by [ha-idokep-hu](https://github.com/FabianGabor/ha-idokep-hu) (Home Assistant). Findings about the API are in `.github/project-memory.md` of that repository.
 
-- `client.py` downloads, `parser.py` holds pure parsers of the API's responses, `website.py` the addresses and the parser of the website's files (map observations, radar), `models.py` the `TypedDict`s, `exceptions.py` the errors. `__init__.py` lists the public names; changing or removing one is a breaking change.
+- `client.py` downloads, `weather.py` (with `alerts.py` and `conditions.py`) and `station.py` hold the pure parsers of the API's responses, `values.py` reads single values, `locations.py` knows the names of places, `unknown.py` reports values missing from the tables, `website.py` the addresses and the parser of the website's files (map observations, radar), `models.py` the `TypedDict`s, `exceptions.py` the errors. `__init__.py` lists the public names; changing or removing one is a breaking change.
 - No Home Assistant imports. Never create an `aiohttp.ClientSession`, and never block or parse in the event loop.
 - Never parse HTML and never guess: a missing or implausible value is `None`, missing required data an `IdokepParseError`. `SKY_TITLES` only holds codes that Időkép itself lists.
 - Checks before committing: the commands under „Development” in `README.md`. Tests never use the network; `FROZEN_TIME` is when the fixtures were captured. Every change needs tests with edge cases.
@@ -18,10 +18,10 @@ aioidokep: async client for the JSON API of Időkép's Android app, used by [ha-
 - PyPI trusts `release.yml` and the environment `pypi` (only `beta` and `main` may use it): renaming either needs a change on PyPI too, and the upload can't move into a reusable workflow. The rulesets of `dev`, `beta` and `main` require the CI checks by their job names; when you rename a job, update them too.
 - Pin GitHub Actions to a full commit SHA with a version comment, and pass `${{ }}` values to scripts through `env:`.
 
-## Parser
+## Parsers
 
 - Pure functions, called outside of the event loop. Input is the text of a JSON response, output a `TypedDict` of `models.py`.
-- Numbers arrive as strings or numbers: read them with `_int_between` and a plausible range, texts with `_text_value`, Unix times with `_api_time` (always `BUDAPEST_TZ`, regardless of the HA timezone).
+- Numbers arrive as strings or numbers: read them with `read_int_between` and a plausible range, texts with `read_text`, Unix times with `read_time` (always `BUDAPEST_TZ`, regardless of the HA timezone).
 - Missing optional values → `None`; an item without a believable time (0 or before 2020) is left out. Missing required data (current temperature, the city, both the hours and the days) → `IdokepParseError`. An unknown place → `IdokepLocationNotFoundError`.
 - `SKY_TITLES` only holds codes that Időkép itself lists (source in the comment). An unknown code logs one warning and maps to `None`; don't derive it from similar codes.
 - Unknown condition text logs one warning and maps to `None`. Add new texts to `CONDITION_MAP` lowercase and single-spaced.
