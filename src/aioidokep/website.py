@@ -10,7 +10,8 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 from .exceptions import IdokepParseError
-from .parser import canonical_location, read_temperature
+from .locations import canonical_location
+from .values import read_temperature
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
