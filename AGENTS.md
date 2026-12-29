@@ -22,7 +22,7 @@ aioidokep: async client for the JSON API of Időkép's Android app, used by [ha-
 
 - Pure functions, called outside of the event loop. Input is the text of a JSON response, output a `TypedDict` of `models.py`.
 - Numbers arrive as strings or numbers: read them with `_int_between` and a plausible range, texts with `_text_value`, Unix times with `_api_time` (always `BUDAPEST_TZ`, regardless of the HA timezone).
-- Missing optional values → `None`; an item without a time is left out. Missing required data (current temperature, the city, both the hours and the days) → `IdokepParseError`. An unknown place → `IdokepLocationNotFoundError`.
+- Missing optional values → `None`; an item without a believable time (0 or before 2020) is left out. Missing required data (current temperature, the city, both the hours and the days) → `IdokepParseError`. An unknown place → `IdokepLocationNotFoundError`.
 - `SKY_TITLES` only holds codes that Időkép itself lists (source in the comment). An unknown code logs one warning and maps to `None`; don't derive it from similar codes.
 - Unknown condition text logs one warning and maps to `None`. Add new texts to `CONDITION_MAP` lowercase and single-spaced.
 - An unreadable alert level is `None`, never "none".

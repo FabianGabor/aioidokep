@@ -185,6 +185,31 @@ def test_parse_forecast_skips_bad_values() -> None:
     assert forecast["short_forecast"] is None
 
 
+@pytest.mark.parametrize("time", [0, "0", -1, 1577836799])
+def test_parse_forecast_ignores_impossible_times(time: object) -> None:
+    """A missing time sent as 0 must not become a day or an hour of 1970."""
+    payload = json.loads(load_fixture("forecast_budapest.json"))
+    broken = {
+        part: [{**payload[part][0], "time": time}, *payload[part][1:]]
+        for part in ("next_hours", "next_days")
+    }
+    forecast = parse_forecast(_forecast(**broken))
+    days = [day["datetime"] for day in forecast["daily_forecast"]]
+    assert days[0] == "2026-12-19"
+    assert len(days) == len(payload["next_days"]) - 1
+    assert set(forecast["sun_times"]) == set(days)
+    assert min(w["date"] for w in forecast["daily_warnings"]) >= days[0]
+    assert len(forecast["hourly_forecast"]) == len(payload["next_hours"]) - 1
+
+
+def test_parse_forecast_unknown_sun_times() -> None:
+    """An impossible sunrise is unknown, but its day stays."""
+    days = [{"time": "1797548400", "sunrise": "0", "sunset": 1577836800}]
+    sun = parse_forecast(_forecast(next_days=days))["sun_times"]["2026-12-18"]
+    assert sun["sunrise"] is None
+    assert sun["sunset"] == dt.datetime(2020, 1, 1, tzinfo=dt.UTC)
+
+
 def test_parse_forecast_repeated_hour() -> None:
     """The hour repeated when summer time ends is a different time."""
     hours = [{"time": 1792886400 + 3600 * n, "temp": n} for n in range(2)]
@@ -507,6 +532,7 @@ def test_parse_station_ignores_implausible_values(value: object) -> None:
         {"timestamp": None, "hom": 1},
         {"timestamp": "ma", "hom": 1},
         {"timestamp": 10**20, "hom": 1},
+        {"timestamp": 0, "hom": 1},
         _record(-11, hom=1),
     ],
 )
