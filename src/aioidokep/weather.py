@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from typing import TYPE_CHECKING, Any
 
 from .alerts import parse_alerts
@@ -90,7 +91,8 @@ def _parse_hour(item: dict[str, Any]) -> HourlyForecast | None:
         return None
     bearing = read_int_between(item.get("wind_direction"), 0, _MAX_BEARING)
     return {
-        "datetime": time.isoformat(),
+        # In UTC, because Python can't tell the hour apart that repeats in October.
+        "datetime": time.astimezone(dt.UTC),
         "temperature": read_temperature(item.get("temp")),
         "condition": map_condition(sky_title(item)),
         "precipitation_probability": read_int_between(
