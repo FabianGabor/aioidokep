@@ -27,14 +27,18 @@ if TYPE_CHECKING:
         SunTimes,
     )
 
+# The first one that a text contains counts, so "jégeső" comes before "eső".
 ALERT_TYPE_MAP: dict[str, str] = {
     "ónos eső": "freezing_rain",
     "ónosesőre": "freezing_rain",
     "vihar": "storm",
     "zivatar": "thunderstorm",
     "szél": "wind",
+    "hófúvás": "blowing_snow",
     "hó": "snow",
     "havazás": "snow",
+    "jégeső": "hail",
+    "fagyott eső": "freezing_rain",
     "eső": "rain",
     "köd": "fog",
     "hőség": "heat",
