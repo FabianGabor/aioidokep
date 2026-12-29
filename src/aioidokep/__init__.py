@@ -1,6 +1,6 @@
 """Async client for the weather data of Időkép (idokep.hu)."""
 
-from .client import IdokepClient, request
+from .client import IdokepClient
 from .exceptions import (
     IdokepConnectionError,
     IdokepError,
@@ -18,6 +18,7 @@ from .models import (
     DailyWarning,
     Forecast,
     HourlyForecast,
+    Observation,
     Station,
     StationData,
     StationIdentity,
@@ -36,6 +37,7 @@ from .parser import (
     normalize_location,
     resolved_location,
 )
+from .website import location_page_url, station_page_url
 
 __all__ = [
     "ALERT_LEVELS",
@@ -59,14 +61,16 @@ __all__ = [
     "IdokepParseError",
     "IdokepRateLimitError",
     "IdokepStationNotFoundError",
+    "Observation",
     "Station",
     "StationData",
     "StationIdentity",
     "SunTimes",
     "canonical_location",
     "location_matches",
+    "location_page_url",
     "map_condition",
     "normalize_location",
-    "request",
     "resolved_location",
+    "station_page_url",
 ]

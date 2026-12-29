@@ -108,3 +108,17 @@ class StationData(TypedDict):
 
 class Station(StationIdentity, StationData):
     """Response of /station_measurements/."""
+
+
+class Observation(TypedDict):
+    """An observation on the map of Időkép."""
+
+    # Only for recognizing the next observation of the same observer.
+    observer: str
+    latitude: float
+    longitude: float
+    observed_at: dt.datetime
+    place: str
+    description: str
+    temperature: float | None
+    icon_url: str | None
