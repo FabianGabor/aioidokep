@@ -20,13 +20,9 @@ from .exceptions import (
     IdokepParseError,
     IdokepRateLimitError,
 )
-from .parser import (
-    STATION_FIELDS,
-    canonical_location,
-    parse_current,
-    parse_forecast,
-    parse_station,
-)
+from .locations import canonical_location
+from .station import STATION_FIELDS, parse_station
+from .weather import parse_current, parse_forecast
 from .website import (
     OBSERVATIONS_URL,
     RADAR_IMAGE_URL,
