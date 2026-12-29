@@ -3,9 +3,9 @@ name: Kiadás
 # PyPI trusts this file name and the "pypi" environment. Keep the upload in this
 # workflow: Trusted Publishing doesn't support reusable workflows.
 on:
-  # Every merge that changes the package is released: dev as a beta, main as a stable version.
+  # dev only collects the work. A merge that changes the package is released: beta as a beta, main as a stable version.
   push:
-    branches: [main, dev]
+    branches: [main, beta]
   # To start a release again; it does nothing if there is nothing new.
   workflow_dispatch:
 
@@ -34,9 +34,9 @@ jobs:
       previous: ${{ steps.version.outputs.previous }}
     steps:
       - name: A forráság ellenőrzése
-        if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/dev'
+        if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/beta'
         run: |
-          echo "::error::Kiadás csak a dev (béta) és a main (stabil) ágról indítható."
+          echo "::error::Kiadás csak a beta (béta) és a main (stabil) ágról indítható."
           exit 1
 
       - name: Tároló letöltése
