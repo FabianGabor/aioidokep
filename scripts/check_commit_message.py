@@ -49,8 +49,8 @@ def commit_subjects(revision_range: str, *, first_parent: bool) -> list[str]:
     Return the subjects to check in a revision range.
 
     A pull request's own merge commits are skipped, because Git writes them when
-    ``main`` is merged into the branch. On ``main`` (first parent) every commit
-    counts.
+    ``dev`` is merged into the branch. On ``dev`` and ``main`` (first parent)
+    every commit counts.
     """
     mode = "--first-parent" if first_parent else "--no-merges"
     return subprocess.run(

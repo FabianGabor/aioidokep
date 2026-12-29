@@ -67,9 +67,11 @@ A missing or implausible value is `None`, never an estimate. In particular:
 
 ## Versions
 
-Versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0 a minor version may contain breaking changes, so pin the version.
+Versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0 a minor version may contain breaking changes, so pin the version. Betas are published as pre-releases (`0.2.0b1`), which `pip` installs only on request: `pip install --pre aioidokep`.
 
 ## Development
+
+Pull requests go to the `dev` branch.
 
 ```sh
 uv sync --locked
