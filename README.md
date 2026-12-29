@@ -1,0 +1,75 @@
+# aioidokep
+
+Async Python client for the weather data of [Időkép](https://www.idokep.hu/) in Hungary: current weather, alerts, hourly and daily forecast, and the measurements of private weather stations. It reads the JSON API of Időkép's Android app and never parses web pages.
+
+It is made for the [Időkép integration of Home Assistant](https://github.com/FabianGabor/ha-idokep-hu), but has no dependency on Home Assistant.
+
+> This is an unofficial project, not affiliated with Időkép. The API is undocumented and can change at any time. The data belongs to Időkép; follow its [terms](https://www.idokep.hu/aszf).
+
+## Usage
+
+Python 3.14 or newer.
+
+```sh
+pip install aioidokep
+```
+
+```python
+import asyncio
+
+import aiohttp
+
+from aioidokep import IdokepClient, IdokepError
+
+
+async def main() -> None:
+    async with aiohttp.ClientSession() as session:
+        client = IdokepClient(session)
+        try:
+            current = await client.get_current("Budapest")
+            forecast = await client.get_forecast("Budapest XI. kerület")
+        except IdokepError as err:
+            print(f"No data: {err}")
+            return
+        print(current["temperature"], current["condition_hu"])
+        for day in forecast["daily_forecast"]:
+            print(day["datetime"], day["templow"], day["temperature"])
+
+
+asyncio.run(main())
+```
+
+| Method | Returns |
+| --- | --- |
+| `get_current(location)` | temperature, weather and alert levels (`CurrentWeather`) |
+| `get_forecast(location)` | 36 hours, 21 days, phenomena, sunrise and sunset (`Forecast`) |
+| `get_station(user)` | the newest measurements of a user's station (`Station`) |
+
+The results are typed dictionaries. `condition` uses the weather conditions of Home Assistant (`sunny`, `rainy`, …), `condition_hu` the words of Időkép.
+
+Responses may be cached for 5 minutes, so don't ask more often.
+
+## Errors
+
+All are subclasses of `IdokepError`:
+
+- `IdokepConnectionError`: no connection, timeout or HTTP error. `IdokepRateLimitError` (HTTP 429) has the seconds to wait in `retry_after`.
+- `IdokepParseError`: the response lacks the required data. `IdokepLocationNotFoundError` and `IdokepStationNotFoundError` are for unknown names.
+
+## What is unknown stays unknown
+
+A missing or implausible value is `None`, never an estimate. In particular:
+
+- An unreadable alert level is `None`, not `"none"`; `alerts_complete` tells whether "no alert" can be claimed.
+- An unknown icon code gives no condition and is logged once.
+- The API has no usable amount of precipitation, only its chance per hour. Its hourly `rain` is just 0 or 1 and contradicts the weather of the same hour, so it is left out.
+- For an unknown place the API returns an error, but it calls every district "Budapest". `resolved_location()` gives the right name.
+
+## Development
+
+```sh
+uv sync --locked
+uv run --locked ruff check . && uv run --locked ruff format --check .
+uv run --locked mypy --strict src
+uv run --locked pytest --cov=aioidokep
+```
