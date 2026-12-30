@@ -183,4 +183,9 @@ jobs:
           else
             args+=(--prerelease)
           fi
+          # "Release-Intro: <sentence>" lines of the merge commit go above the list of changes.
+          intro=$(git log -1 --format=%B "$GITHUB_SHA" | sed -n 's/^Release-Intro:[[:space:]]*//p')
+          if [ -n "$intro" ]; then
+            args+=(--notes "$intro"$'\n')
+          fi
           gh release create "v$VERSION" "${args[@]}"
