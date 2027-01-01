@@ -1,4 +1,4 @@
-"""Async client for the API of Időkép's Android app."""
+"""Async client for the API of Időkép's Android app and the files of its website."""
 
 from __future__ import annotations
 
@@ -20,18 +20,21 @@ from .exceptions import (
     IdokepParseError,
     IdokepRateLimitError,
 )
-from .parser import (
-    STATION_FIELDS,
-    canonical_location,
-    parse_current,
-    parse_forecast,
-    parse_station,
+from .locations import canonical_location
+from .station import STATION_FIELDS, parse_station
+from .weather import parse_current, parse_forecast
+from .website import (
+    OBSERVATIONS_URL,
+    RADAR_IMAGE_URL,
+    RADAR_VIDEO_URL,
+    WEBSITE_HEADERS,
+    parse_observations,
 )
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable, Mapping
 
-    from .models import CurrentWeather, Forecast, Station
+    from .models import CurrentWeather, Forecast, Observation, Station
 
 API_URL = "https://androidapi.idokep.hu/api"
 _REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=20, connect=10)
@@ -55,13 +58,13 @@ def _retry_after(headers: Mapping[str, str]) -> float | None:
 
 
 @asynccontextmanager
-async def request(
+async def _request(
     session: aiohttp.ClientSession,
     url: str | URL,
     headers: Mapping[str, str] | None = None,
 ) -> AsyncGenerator[aiohttp.ClientResponse]:
     """
-    Download anything from Időkép with the errors of this library.
+    Download something from Időkép with the errors of this library.
 
     Reading the response inside of the context is covered as well.
     """
@@ -82,6 +85,18 @@ async def request(
     except aiohttp.ClientError as err:
         msg = f"Error fetching {url}: {err}"
         raise IdokepConnectionError(msg) from err
+
+
+async def _parse[C, T](url: str, content: C, parse: Callable[[C], T]) -> T:
+    """Parse a response outside of the event loop."""
+    try:
+        return await asyncio.to_thread(parse, content)
+    except IdokepError:
+        raise
+    except Exception as err:
+        # Unexpected content can make the parser fail in unforeseen ways.
+        msg = f"Unexpected content of {url}: {err!r}"
+        raise IdokepParseError(msg) from err
 
 
 class IdokepClient:
@@ -114,6 +129,19 @@ class IdokepClient:
         )
         return await self._get(url, parse_station)
 
+    async def get_observations(self) -> list[Observation]:
+        """Return the observations of the last hour or so on the map of Hungary."""
+        content = await self._get_file(OBSERVATIONS_URL)
+        return await _parse(OBSERVATIONS_URL, content, parse_observations)
+
+    async def get_radar_image(self) -> bytes:
+        """Return the latest radar image of Hungary (JPEG)."""
+        return await self._get_file(RADAR_IMAGE_URL)
+
+    async def get_radar_video(self) -> bytes:
+        """Return the radar video of the last hours (MP4)."""
+        return await self._get_file(RADAR_VIDEO_URL)
+
     @staticmethod
     def _url(module: str, location: str) -> str:
         name = canonical_location(location)
@@ -124,15 +152,11 @@ class IdokepClient:
         return f"{API_URL}/{module}/{quote(name, safe='')}/"
 
     async def _get[T](self, url: str, parse: Callable[[str], T]) -> T:
-        """Download and parse a response, the latter outside of the event loop."""
         # Already encoded: yarl would turn an escaped "&" into a separator.
-        async with request(self._session, URL(url, encoded=True)) as response:
+        async with _request(self._session, URL(url, encoded=True)) as response:
             content = await response.text()
-        try:
-            return await asyncio.to_thread(parse, content)
-        except IdokepError:
-            raise
-        except Exception as err:
-            # Unexpected content can make the parser fail in unforeseen ways.
-            msg = f"Unexpected content of {url}: {err!r}"
-            raise IdokepParseError(msg) from err
+        return await _parse(url, content, parse)
+
+    async def _get_file(self, url: str) -> bytes:
+        async with _request(self._session, url, headers=WEBSITE_HEADERS) as response:
+            return await response.read()

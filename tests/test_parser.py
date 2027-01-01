@@ -12,18 +12,13 @@ from aioidokep import (
     IdokepLocationNotFoundError,
     IdokepParseError,
     IdokepStationNotFoundError,
-    parser,
+    unknown,
 )
-from aioidokep.parser import (
-    STATION_FIELDS,
-    canonical_location,
-    location_matches,
-    map_condition,
-    parse_current,
-    parse_forecast,
-    parse_station,
-    resolved_location,
-)
+from aioidokep.alerts import API_ALERT_TYPES
+from aioidokep.conditions import SKY_TITLES, map_condition
+from aioidokep.locations import canonical_location, location_matches, resolved_location
+from aioidokep.station import STATION_FIELDS, parse_station
+from aioidokep.weather import parse_current, parse_forecast
 
 from .conftest import FROZEN_TIME, change, load_fixture
 
@@ -66,7 +61,7 @@ def test_unknown_sky_is_logged_once(
     caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The code is needed for extending the table."""
-    monkeypatch.setattr(parser, "_unknown_skies", set())
+    monkeypatch.setattr(unknown, "_reported", set())
     for _ in range(2):
         parse_current('{"sky": "888", "temp": 1}')
     assert caplog.text.count("Unknown Időkép sky code '888'") == 1
@@ -74,7 +69,7 @@ def test_unknown_sky_is_logged_once(
 
 def test_every_sky_has_a_condition() -> None:
     """The table only contains texts that map to a condition."""
-    assert all(map_condition(title) for title in parser.SKY_TITLES.values())
+    assert all(map_condition(title) for title in SKY_TITLES.values())
 
 
 @pytest.mark.parametrize(
@@ -122,7 +117,7 @@ def test_parse_forecast_fixture() -> None:
     assert forecast["location_name"] == "Budapest"
     assert forecast["short_forecast"] == "Melegfronti tünetek jelentkezhetnek"
     assert forecast["hourly_forecast"][1] == {
-        "datetime": "2026-12-18T18:00:00+01:00",
+        "datetime": dt.datetime(2026, 12, 18, 17, tzinfo=dt.UTC),
         "temperature": 7,
         "condition": "cloudy",
         "precipitation_probability": 0,
@@ -172,9 +167,12 @@ def test_parse_forecast_skips_bad_values() -> None:
         _forecast(next_hours=hours, next_days=None, forecast_text=None)
     )
     bad, calm = forecast["hourly_forecast"]
-    assert set(bad.values()) == {"2026-12-18T17:00:00+01:00", None}
+    assert set(bad.values()) == {
+        dt.datetime(2026, 12, 18, 16, tzinfo=dt.UTC),
+        None,
+    }
     assert calm == {
-        "datetime": "2026-12-18T18:00:00+01:00",
+        "datetime": dt.datetime(2026, 12, 18, 17, tzinfo=dt.UTC),
         "temperature": None,
         "condition": "cloudy",
         "precipitation_probability": 0,
@@ -185,13 +183,40 @@ def test_parse_forecast_skips_bad_values() -> None:
     assert forecast["short_forecast"] is None
 
 
+@pytest.mark.parametrize("time", [0, "0", -1, 1577836799])
+def test_parse_forecast_ignores_impossible_times(time: object) -> None:
+    """A missing time sent as 0 must not become a day or an hour of 1970."""
+    payload = json.loads(load_fixture("forecast_budapest.json"))
+    broken = {
+        part: [{**payload[part][0], "time": time}, *payload[part][1:]]
+        for part in ("next_hours", "next_days")
+    }
+    forecast = parse_forecast(_forecast(**broken))
+    days = [day["datetime"] for day in forecast["daily_forecast"]]
+    assert days[0] == "2026-12-19"
+    assert len(days) == len(payload["next_days"]) - 1
+    assert set(forecast["sun_times"]) == set(days)
+    assert min(w["date"] for w in forecast["daily_warnings"]) >= days[0]
+    assert len(forecast["hourly_forecast"]) == len(payload["next_hours"]) - 1
+
+
+def test_parse_forecast_unknown_sun_times() -> None:
+    """An impossible sunrise is unknown, but its day stays."""
+    days = [{"time": "1797548400", "sunrise": "0", "sunset": 1577836800}]
+    sun = parse_forecast(_forecast(next_days=days))["sun_times"]["2026-12-18"]
+    assert sun["sunrise"] is None
+    assert sun["sunset"] == dt.datetime(2020, 1, 1, tzinfo=dt.UTC)
+
+
 def test_parse_forecast_repeated_hour() -> None:
     """The hour repeated when summer time ends is a different time."""
     hours = [{"time": 1792886400 + 3600 * n, "temp": n} for n in range(2)]
     forecast = parse_forecast(_forecast(next_hours=hours))["hourly_forecast"]
-    assert [hour["datetime"] for hour in forecast] == [
-        "2026-10-25T02:00:00+02:00",
-        "2026-10-25T02:00:00+01:00",
+    first, second = (hour["datetime"] for hour in forecast)
+    assert second - first == dt.timedelta(hours=1)
+    assert [hour["datetime"].isoformat() for hour in forecast] == [
+        "2026-10-25T00:00:00+00:00",
+        "2026-10-25T01:00:00+00:00",
     ]
 
 
@@ -210,23 +235,56 @@ def test_parse_forecast_invalid(changes: dict) -> None:
         parse_forecast(_forecast(**changes))
 
 
+ICONS = "https://androidapi.idokep.hu/images/elore3/figyikonok"
+
+
+def _phenomenon_type(icon: object, text: str) -> str:
+    days = [{"time": "1797548400", "warn_icon": icon, "warn_text": f" {text} "}]
+    [warning] = parse_forecast(_forecast(next_days=days))["daily_warnings"]
+    assert (warning["date"], warning["description"]) == ("2026-12-18", text)
+    return warning["type"]
+
+
 @pytest.mark.parametrize(
-    ("text", "expected"),
+    ("icon", "text", "expected"),
     [
-        ("Hidegfront erős széllel", "cold_front"),
-        ("Melegfront", "warm_front"),
-        ("Szeles nap", "wind"),
-        ("Intenzív havazás", "snow"),
-        ("Köd", "fog"),
-        ("Homokvihar?", "storm"),
-        ("Ismeretlen", "general"),
+        (f"{ICONS}/hidegfront_eros_szel.png", "Hidegfront erős széllel", "cold_front"),
+        (f"{ICONS}/hidegfront_fejfajas.png", "Hidegfront", "cold_front"),
+        (f"{ICONS}/melegfront_fejfajas.png", "Melegfront", "warm_front"),
+        (f"{ICONS}/szeles_nap.png", "Szeles nap", "wind"),
+        (f"{ICONS}/kod.png", "Köd", "fog"),
+        (f"{ICONS}/nagymennyisegu_eso.png", "Sok eső", "rain"),
+        # Only the name counts, not the wording, the place or the format.
+        ("/assets/alertIcons/szeles_nap.svg?v=2", "Jégeső", "wind"),
+        ("szeles_nap", "Szeles nap", "wind"),
     ],
 )
-def test_warning_types(text: str, expected: str) -> None:
-    """Phenomena are typed by their Hungarian text."""
-    days = [{"time": "1797548400", "warn_text": f" {text} "}]
-    [warning] = parse_forecast(_forecast(next_days=days))["daily_warnings"]
-    assert warning == {"date": "2026-12-18", "type": expected, "description": text}
+def test_phenomenon_types(icon: str, text: str, expected: str) -> None:
+    """Phenomena are typed by the icon of Időkép."""
+    assert _phenomenon_type(icon, text) == expected
+
+
+@pytest.mark.parametrize("icon", [None, "", 5, ["szeles_nap.png"]])
+def test_phenomenon_without_icon(
+    icon: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The type isn't guessed from the text."""
+    assert _phenomenon_type(icon, "Szeles nap") == "general"
+    assert not caplog.records
+
+
+@pytest.mark.parametrize(
+    "icon", [f"{ICONS}/jegeso.png", f"{ICONS}/", "https://[x/a.png"]
+)
+def test_phenomenon_with_unknown_icon(
+    icon: str, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An unknown icon is reported once, with the text that belongs to it."""
+    monkeypatch.setattr(unknown, "_reported", set())
+    assert _phenomenon_type(icon, "Jégeső") == "general"
+    assert _phenomenon_type(icon, "Szeles nap") == "general"
+    [record] = caplog.records
+    assert "(Jégeső)" in record.getMessage()
 
 
 @pytest.mark.parametrize(
@@ -246,7 +304,7 @@ def test_map_condition(text: str | None, expected: str | None) -> None:
 
 def test_map_condition_unknown_warns_once(caplog: pytest.LogCaptureFixture) -> None:
     """Unknown conditions return None and are only logged once."""
-    parser._unknown_conditions.discard("ufo")
+    unknown._reported.discard(("weather condition", "ufo"))
     with caplog.at_level(logging.WARNING):
         assert map_condition("UFO") is None
         assert map_condition("ufo") is None
@@ -325,7 +383,7 @@ def _levels(content: str) -> dict:
 def test_parse_alert_levels_fixture() -> None:
     """All types are read; those listed only for today have no current level."""
     levels = _levels(load_fixture("current_budapest.json"))
-    assert set(levels) == set(parser.API_ALERT_TYPES.values())
+    assert set(levels) == set(API_ALERT_TYPES.values())
     assert levels["fog"] == {"level": "yellow", "now": None, "today": "yellow"}
     assert levels["wind"] == {"level": "none", "now": "none", "today": "none"}
 
@@ -369,7 +427,7 @@ def test_parse_alert_levels_skips_odd_entries(
     caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Odd entries are skipped, unknown types are logged once, duplicates merged."""
-    monkeypatch.setattr(parser, "_unknown_alert_types", set())
+    monkeypatch.setattr(unknown, "_reported", set())
     content = _alerts(
         None,
         [
@@ -397,7 +455,7 @@ def test_parse_alert_levels_skips_odd_entries(
 
 def test_alert_does_not_make_a_missing_level_known() -> None:
     """The current level may be higher than the known one of the day."""
-    today = [{"type": code, "level": 0} for code in parser.API_ALERT_TYPES]
+    today = [{"type": code, "level": 0} for code in API_ALERT_TYPES]
     now = today[:5]
     windy = [*today, {"type": "szel", "level": 1}]
     without_wind = [item for item in now if item["type"] != "szel"]
@@ -407,7 +465,7 @@ def test_alert_does_not_make_a_missing_level_known() -> None:
 
 def test_alert_text_describes_a_single_alert() -> None:
     """The sentence of Időkép is about all alerts, so it is only used for one."""
-    today = [{"type": code, "level": 0} for code in parser.API_ALERT_TYPES]
+    today = [{"type": code, "level": 0} for code in API_ALERT_TYPES]
     now = today[:5]
     calm = parse_current(_alerts(now, today, " "))["alerts"]
     assert calm["alerts"] == []
@@ -507,6 +565,7 @@ def test_parse_station_ignores_implausible_values(value: object) -> None:
         {"timestamp": None, "hom": 1},
         {"timestamp": "ma", "hom": 1},
         {"timestamp": 10**20, "hom": 1},
+        {"timestamp": 0, "hom": 1},
         _record(-11, hom=1),
     ],
 )

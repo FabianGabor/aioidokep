@@ -9,9 +9,9 @@ if TYPE_CHECKING:
 
 
 class HourlyForecast(TypedDict):
-    """Forecast of one hour."""
+    """Forecast of one hour, with its beginning in UTC."""
 
-    datetime: str
+    datetime: dt.datetime
     temperature: float | None
     condition: str | None
     precipitation_probability: int | None
@@ -20,7 +20,7 @@ class HourlyForecast(TypedDict):
 
 
 class DailyForecast(TypedDict):
-    """Forecast of one day; the datetime is the date in Hungary."""
+    """Forecast of one day; the datetime is the date in Hungary (ISO)."""
 
     datetime: str
     temperature: float | None
@@ -108,3 +108,17 @@ class StationData(TypedDict):
 
 class Station(StationIdentity, StationData):
     """Response of /station_measurements/."""
+
+
+class Observation(TypedDict):
+    """An observation on the map of Időkép."""
+
+    # Only for recognizing the next observation of the same observer.
+    observer: str
+    latitude: float
+    longitude: float
+    observed_at: dt.datetime
+    place: str
+    description: str
+    temperature: float | None
+    icon_url: str | None
