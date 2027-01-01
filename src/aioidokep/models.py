@@ -79,6 +79,27 @@ class CurrentWeather(TypedDict):
     alerts: Alerts | None
 
 
+class DayForecast(TypedDict):
+    """Written forecast of the current day, every text as Időkép words it."""
+
+    title: str | None
+    text: str | None
+    author: str | None
+    # Relative wording, e.g. "ma 08:20".
+    updated: str | None
+    # What to wear, and the address of the picture that goes with it.
+    dress_title: str | None
+    dress_image: str | None
+
+
+class RainMinute(TypedDict):
+    """Rain expected in one minute, beginning at the time in UTC."""
+
+    datetime: dt.datetime
+    # Időkép's own scale without a unit; 0 is no rain.
+    intensity: int
+
+
 class Forecast(TypedDict):
     """Response of /weather/; an empty list means that the part is missing."""
 
@@ -89,6 +110,11 @@ class Forecast(TypedDict):
     daily_warnings: list[DailyWarning]
     # By date (ISO).
     sun_times: dict[str, SunTimes]
+    # None if there is neither a title nor a text.
+    day_forecast: DayForecast | None
+    # Of the location; both are None unless both are usable.
+    latitude: float | None
+    longitude: float | None
 
 
 class StationIdentity(TypedDict):

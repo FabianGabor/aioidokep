@@ -21,6 +21,7 @@ from .exceptions import (
     IdokepRateLimitError,
 )
 from .locations import canonical_location
+from .nowcast import parse_nowcast
 from .station import STATION_FIELDS, parse_station
 from .weather import parse_current, parse_forecast
 from .website import (
@@ -34,11 +35,19 @@ from .website import (
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable, Mapping
 
-    from .models import CurrentWeather, Forecast, Observation, Station
+    from .models import (
+        CurrentWeather,
+        Forecast,
+        Observation,
+        RainMinute,
+        Station,
+    )
 
 API_URL = "https://androidapi.idokep.hu/api"
 _REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=20, connect=10)
 _HTTP_TOO_MANY_REQUESTS = 429
+_MAX_LATITUDE = 90
+_MAX_LONGITUDE = 180
 
 
 def _retry_after(headers: Mapping[str, str]) -> float | None:
@@ -119,6 +128,25 @@ class IdokepClient:
     async def get_forecast(self, location: str) -> Forecast:
         """Return the hourly and the daily forecast."""
         return await self._get(self._url("weather", location), parse_forecast)
+
+    async def get_nowcast(self, latitude: float, longitude: float) -> list[RainMinute]:
+        """
+        Return the rain expected in the next hour, minute by minute.
+
+        The API takes coordinates only, e.g. those of a forecast. Outside of the
+        covered area it answers with zeros too.
+        """
+        # Also false for NaN and the infinities.
+        # A boolean is an integer to Python, but no coordinate.
+        if (
+            isinstance(latitude, bool)
+            or isinstance(longitude, bool)
+            or not (abs(latitude) <= _MAX_LATITUDE and abs(longitude) <= _MAX_LONGITUDE)
+        ):
+            msg = f"Not coordinates: {latitude!r}, {longitude!r}"
+            raise IdokepLocationNotFoundError(msg)
+        url = f"{API_URL}/nowcast/?latitude={latitude:.4f}&longitude={longitude:.4f}"
+        return await self._get(url, parse_nowcast)
 
     async def get_station(self, user: str) -> Station:
         """Return the measurements of a user's weather station in the last day."""
