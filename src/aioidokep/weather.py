@@ -23,9 +23,9 @@ from .values import (
 if TYPE_CHECKING:
     from .models import (
         CurrentWeather,
-        DayForecast,
         DailyForecast,
         DailyWarning,
+        DayForecast,
         Forecast,
         HourlyForecast,
         SunTimes,

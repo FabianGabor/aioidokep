@@ -46,6 +46,8 @@ if TYPE_CHECKING:
 API_URL = "https://androidapi.idokep.hu/api"
 _REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=20, connect=10)
 _HTTP_TOO_MANY_REQUESTS = 429
+_MAX_LATITUDE = 90
+_MAX_LONGITUDE = 180
 
 
 def _retry_after(headers: Mapping[str, str]) -> float | None:
@@ -135,7 +137,7 @@ class IdokepClient:
         covered area it answers with zeros too.
         """
         # Also false for NaN and the infinities.
-        if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        if not (abs(latitude) <= _MAX_LATITUDE and abs(longitude) <= _MAX_LONGITUDE):
             msg = f"Not coordinates: {latitude!r}, {longitude!r}"
             raise IdokepLocationNotFoundError(msg)
         url = f"{API_URL}/nowcast/?latitude={latitude:.4f}&longitude={longitude:.4f}"
