@@ -97,7 +97,8 @@ async def test_get_nowcast(api: Api, client: IdokepClient) -> None:
 
 
 @pytest.mark.parametrize(
-    ("latitude", "longitude"), [(91, 0), (0, 181), (float("nan"), 0)]
+    ("latitude", "longitude"),
+    [(91, 0), (0, 181), (float("nan"), 0), (True, 0), (0, False)],
 )
 async def test_get_nowcast_without_coordinates(
     api: Api, client: IdokepClient, latitude: float, longitude: float

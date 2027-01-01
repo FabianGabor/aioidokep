@@ -137,7 +137,12 @@ class IdokepClient:
         covered area it answers with zeros too.
         """
         # Also false for NaN and the infinities.
-        if not (abs(latitude) <= _MAX_LATITUDE and abs(longitude) <= _MAX_LONGITUDE):
+        # A boolean is an integer to Python, but no coordinate.
+        if (
+            isinstance(latitude, bool)
+            or isinstance(longitude, bool)
+            or not (abs(latitude) <= _MAX_LATITUDE and abs(longitude) <= _MAX_LONGITUDE)
+        ):
             msg = f"Not coordinates: {latitude!r}, {longitude!r}"
             raise IdokepLocationNotFoundError(msg)
         url = f"{API_URL}/nowcast/?latitude={latitude:.4f}&longitude={longitude:.4f}"
