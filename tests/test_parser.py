@@ -252,6 +252,7 @@ def _phenomenon_type(icon: object, text: str) -> str:
         (f"{ICONS}/hidegfront_fejfajas.png", "Hidegfront", "cold_front"),
         (f"{ICONS}/melegfront_fejfajas.png", "Melegfront", "warm_front"),
         (f"{ICONS}/szeles_nap.png", "Szeles nap", "wind"),
+        (f"{ICONS}/viharos_szel.png", "Viharos szél", "wind"),
         (f"{ICONS}/kod.png", "Köd", "fog"),
         (f"{ICONS}/nagymennyisegu_eso.png", "Sok eső", "rain"),
         # Only the name counts, not the wording, the place or the format.
@@ -262,6 +263,16 @@ def _phenomenon_type(icon: object, text: str) -> str:
 def test_phenomenon_types(icon: str, text: str, expected: str) -> None:
     """Phenomena are typed by the icon of Időkép."""
     assert _phenomenon_type(icon, text) == expected
+
+
+def test_phenomenon_without_own_type_is_known(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A cyclone has no type of its own, but users needn't report it."""
+    monkeypatch.setattr(unknown, "_reported", set())
+    icon = f"{ICONS}/mediterran_ciklon.png"
+    assert _phenomenon_type(icon, "Mediterrán ciklon") == "general"
+    assert not caplog.records
 
 
 @pytest.mark.parametrize("icon", [None, "", 5, ["szeles_nap.png"]])
