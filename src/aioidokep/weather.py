@@ -99,7 +99,9 @@ def _parse_hour(item: dict[str, Any]) -> HourlyForecast | None:
 
 def _parse_day_forecast(today: dict[str, Any]) -> DayForecast | None:
     title = read_text(today.get("title"))
-    text = read_text(today.get("text"))
+    # The paragraphs of the long text are kept as Időkép wrote them.
+    raw = today.get("text")
+    text = (raw.strip() or None) if isinstance(raw, str) else None
     if title is None and text is None:
         return None
     image = read_text(today.get("dress_image"))

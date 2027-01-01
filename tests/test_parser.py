@@ -610,7 +610,7 @@ def test_parse_day_forecast() -> None:
             today={
                 "city": "Budapest",
                 "title": "Esős nap",
-                "text": "Eső  várható.",
+                "text": " Eső  várható.\n\nEstig.\n",
                 "updated": "ma 08:20",
                 "dress_title": "Esernyő",
                 "dress_image": "https://androidapi.idokep.hu/a.png",
@@ -619,7 +619,7 @@ def test_parse_day_forecast() -> None:
     )
     assert forecast["day_forecast"] == {
         "title": "Esős nap",
-        "text": "Eső várható.",
+        "text": "Eső  várható.\n\nEstig.",
         "author": None,
         "updated": "ma 08:20",
         "dress_title": "Esernyő",
