@@ -89,6 +89,25 @@ async def test_get_forecast(api: Api, client: IdokepClient) -> None:
     assert api.paths == ["/API_URL/weather/Budapest/"]
 
 
+async def test_get_nowcast(api: Api, client: IdokepClient) -> None:
+    """The coordinates are the query of the address."""
+    api.response = {"text": '{"1798708680": 4}'}
+    assert [m["intensity"] for m in await client.get_nowcast(47.53, 21.63)] == [4]
+    assert api.paths == ["/API_URL/nowcast/?latitude=47.5300&longitude=21.6300"]
+
+
+@pytest.mark.parametrize(
+    ("latitude", "longitude"), [(91, 0), (0, 181), (float("nan"), 0)]
+)
+async def test_get_nowcast_without_coordinates(
+    api: Api, client: IdokepClient, latitude: float, longitude: float
+) -> None:
+    """Nothing is requested for them."""
+    with pytest.raises(IdokepLocationNotFoundError):
+        await client.get_nowcast(latitude, longitude)
+    assert api.paths == []
+
+
 async def test_get_station(api: Api, client: IdokepClient) -> None:
     """The user name can't add parameters or leave the path."""
     api.response = {"text": '{"id": "1", "helyseg": "Pécs", "data": []}'}

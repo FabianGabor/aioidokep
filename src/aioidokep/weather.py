@@ -11,6 +11,7 @@ from .conditions import map_condition, sky_title
 from .exceptions import IdokepParseError
 from .unknown import report_unknown
 from .values import (
+    read_coordinate,
     read_int_between,
     read_object,
     read_objects,
@@ -22,6 +23,7 @@ from .values import (
 if TYPE_CHECKING:
     from .models import (
         CurrentWeather,
+        DayForecast,
         DailyForecast,
         DailyWarning,
         Forecast,
@@ -95,11 +97,30 @@ def _parse_hour(item: dict[str, Any]) -> HourlyForecast | None:
     }
 
 
+def _parse_day_forecast(today: dict[str, Any]) -> DayForecast | None:
+    title = read_text(today.get("title"))
+    text = read_text(today.get("text"))
+    if title is None and text is None:
+        return None
+    image = read_text(today.get("dress_image"))
+    return {
+        "title": title,
+        "text": text,
+        "author": read_text(today.get("author")),
+        "updated": read_text(today.get("updated")),
+        "dress_title": read_text(today.get("dress_title")),
+        # It ends up in a picture of a dashboard: nothing but a secure address.
+        "dress_image": image if image and image.startswith("https://") else None,
+    }
+
+
 def parse_forecast(content: str) -> Forecast:
     """Parse the hourly and the daily forecast (/weather/<location>/)."""
     payload = read_object(content)
     today = payload.get("today")
-    location = read_text(today.get("city")) if isinstance(today, dict) else None
+    if not isinstance(today, dict):
+        today = {}
+    location = read_text(today.get("city"))
     if location is None:
         msg = "No location found in the API response"
         raise IdokepParseError(msg)
@@ -139,6 +160,10 @@ def parse_forecast(content: str) -> Forecast:
         msg = "No forecast found in the API response"
         raise IdokepParseError(msg)
     text = payload.get("forecast_text")
+    latitude = read_coordinate(payload.get("latitude"), 90)
+    longitude = read_coordinate(payload.get("longitude"), 180)
+    if latitude is None or longitude is None:
+        latitude = longitude = None
     return {
         "location_name": location,
         "short_forecast": read_text(text.get("front"))
@@ -148,4 +173,7 @@ def parse_forecast(content: str) -> Forecast:
         "daily_forecast": daily,
         "daily_warnings": warnings,
         "sun_times": sun_times,
+        "day_forecast": _parse_day_forecast(today),
+        "latitude": latitude,
+        "longitude": longitude,
     }
