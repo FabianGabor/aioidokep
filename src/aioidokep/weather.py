@@ -11,6 +11,7 @@ from .conditions import map_condition, sky_title
 from .exceptions import IdokepParseError
 from .unknown import report_unknown
 from .values import (
+    read_coordinate,
     read_int_between,
     read_object,
     read_objects,
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
         CurrentWeather,
         DailyForecast,
         DailyWarning,
+        DayForecast,
         Forecast,
         HourlyForecast,
         SunTimes,
@@ -32,14 +34,17 @@ if TYPE_CHECKING:
 # The phenomena of the days by the name of Időkép's icon, because the text is free
 # wording. Only icons that were seen; "kod" and "nagymennyisegu_eso" ("Sok eső") are
 # from the website, which uses the same names. Any other one is "general", never a
-# guess from its text.
+# guess from its text. A Mediterranean cyclone is known but fits none of the types: it
+# is no front, and it may bring rain, snow or wind.
 PHENOMENON_TYPES: dict[str, str] = {
     "hidegfront_eros_szel": "cold_front",
     "hidegfront_fejfajas": "cold_front",
     "kod": "fog",
+    "mediterran_ciklon": "general",
     "melegfront_fejfajas": "warm_front",
     "nagymennyisegu_eso": "rain",
     "szeles_nap": "wind",
+    "viharos_szel": "wind",
 }
 # The file name in an address, without the extension and the query.
 _ICON_NAME = re.compile(r"^(?:[^?#]*/)?([^/?#.]*).*$", re.DOTALL)
@@ -95,11 +100,32 @@ def _parse_hour(item: dict[str, Any]) -> HourlyForecast | None:
     }
 
 
+def _parse_day_forecast(today: dict[str, Any]) -> DayForecast | None:
+    title = read_text(today.get("title"))
+    # The paragraphs of the long text are kept as Időkép wrote them.
+    raw = today.get("text")
+    text = (raw.strip() or None) if isinstance(raw, str) else None
+    if title is None and text is None:
+        return None
+    image = read_text(today.get("dress_image"))
+    return {
+        "title": title,
+        "text": text,
+        "author": read_text(today.get("author")),
+        "updated": read_text(today.get("updated")),
+        "dress_title": read_text(today.get("dress_title")),
+        # It ends up in a picture of a dashboard: nothing but a secure address.
+        "dress_image": image if image and image.startswith("https://") else None,
+    }
+
+
 def parse_forecast(content: str) -> Forecast:
     """Parse the hourly and the daily forecast (/weather/<location>/)."""
     payload = read_object(content)
     today = payload.get("today")
-    location = read_text(today.get("city")) if isinstance(today, dict) else None
+    if not isinstance(today, dict):
+        today = {}
+    location = read_text(today.get("city"))
     if location is None:
         msg = "No location found in the API response"
         raise IdokepParseError(msg)
@@ -139,6 +165,10 @@ def parse_forecast(content: str) -> Forecast:
         msg = "No forecast found in the API response"
         raise IdokepParseError(msg)
     text = payload.get("forecast_text")
+    latitude = read_coordinate(payload.get("latitude"), 90)
+    longitude = read_coordinate(payload.get("longitude"), 180)
+    if latitude is None or longitude is None:
+        latitude = longitude = None
     return {
         "location_name": location,
         "short_forecast": read_text(text.get("front"))
@@ -148,4 +178,7 @@ def parse_forecast(content: str) -> Forecast:
         "daily_forecast": daily,
         "daily_warnings": warnings,
         "sun_times": sun_times,
+        "day_forecast": _parse_day_forecast(today),
+        "latitude": latitude,
+        "longitude": longitude,
     }

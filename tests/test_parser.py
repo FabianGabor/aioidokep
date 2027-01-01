@@ -252,6 +252,7 @@ def _phenomenon_type(icon: object, text: str) -> str:
         (f"{ICONS}/hidegfront_fejfajas.png", "Hidegfront", "cold_front"),
         (f"{ICONS}/melegfront_fejfajas.png", "Melegfront", "warm_front"),
         (f"{ICONS}/szeles_nap.png", "Szeles nap", "wind"),
+        (f"{ICONS}/viharos_szel.png", "Viharos szél", "wind"),
         (f"{ICONS}/kod.png", "Köd", "fog"),
         (f"{ICONS}/nagymennyisegu_eso.png", "Sok eső", "rain"),
         # Only the name counts, not the wording, the place or the format.
@@ -262,6 +263,16 @@ def _phenomenon_type(icon: object, text: str) -> str:
 def test_phenomenon_types(icon: str, text: str, expected: str) -> None:
     """Phenomena are typed by the icon of Időkép."""
     assert _phenomenon_type(icon, text) == expected
+
+
+def test_phenomenon_without_own_type_is_known(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A cyclone has no type of its own, but users needn't report it."""
+    monkeypatch.setattr(unknown, "_reported", set())
+    icon = f"{ICONS}/mediterran_ciklon.png"
+    assert _phenomenon_type(icon, "Mediterrán ciklon") == "general"
+    assert not caplog.records
 
 
 @pytest.mark.parametrize("icon", [None, "", 5, ["szeles_nap.png"]])
@@ -601,3 +612,55 @@ def test_parse_station_invalid(content: str, error: type[Exception]) -> None:
     with pytest.raises(error) as raised:
         parse_station(content, NOW)
     assert type(raised.value) is error
+
+
+def test_parse_day_forecast() -> None:
+    """The texts are kept as they are, missing ones are None."""
+    forecast = parse_forecast(
+        _forecast(
+            today={
+                "city": "Budapest",
+                "title": "Esős nap",
+                "text": " Eső  várható.\n\nEstig.\n",
+                "updated": "ma 08:20",
+                "dress_title": "Esernyő",
+                "dress_image": "https://androidapi.idokep.hu/a.png",
+            }
+        )
+    )
+    assert forecast["day_forecast"] == {
+        "title": "Esős nap",
+        "text": "Eső  várható.\n\nEstig.",
+        "author": None,
+        "updated": "ma 08:20",
+        "dress_title": "Esernyő",
+        "dress_image": "https://androidapi.idokep.hu/a.png",
+    }
+
+
+@pytest.mark.parametrize("image", ["http://x/a.png", "javascript:alert(1)", "", 5])
+def test_parse_day_forecast_refuses_odd_picture(image: object) -> None:
+    """Only a secure address can be a picture."""
+    today = {"city": "Budapest", "title": "Cím", "dress_image": image}
+    day = parse_forecast(_forecast(today=today))["day_forecast"]
+    assert day is not None
+    assert day["dress_image"] is None
+
+
+def test_parse_day_forecast_missing() -> None:
+    """Without a title and a text there is nothing to show."""
+    today = {"city": "Budapest", "dress_title": "Esernyő"}
+    assert parse_forecast(_forecast(today=today))["day_forecast"] is None
+
+
+def test_parse_coordinates() -> None:
+    """The coordinates of the location come with the forecast."""
+    forecast = parse_forecast(_forecast())
+    assert (forecast["latitude"], forecast["longitude"]) == (47.4984, 19.0405)
+
+
+@pytest.mark.parametrize("value", [None, True, "nan", 91, "észak", [47]])
+def test_parse_unusable_coordinates(value: object) -> None:
+    """Half a pair of coordinates is useless."""
+    forecast = parse_forecast(_forecast(latitude=value))
+    assert (forecast["latitude"], forecast["longitude"]) == (None, None)

@@ -74,6 +74,18 @@ def read_temperature(value: Any) -> float | None:
     return int(number) if number.is_integer() else number
 
 
+def read_coordinate(value: Any, limit: float) -> float | None:
+    """Return a latitude or longitude, None unless it is within the limit."""
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        return None
+    try:
+        number = float(value)
+    except ValueError, OverflowError:
+        return None
+    # NaN and the infinities are never in the range.
+    return number if -limit <= number <= limit else None
+
+
 def read_text(value: Any) -> str | None:
     """Return a text with single spaces, None if there is none."""
     return (" ".join(value.split()) or None) if isinstance(value, str) else None

@@ -42,7 +42,8 @@ asyncio.run(main())
 | Method | Returns |
 | --- | --- |
 | `get_current(location)` | temperature, weather and alert levels (`CurrentWeather`) |
-| `get_forecast(location)` | about 36 hours, 21 days, phenomena, sunrise and sunset (`Forecast`) |
+| `get_forecast(location)` | about 36 hours, 21 days, phenomena, sunrise and sunset, the written forecast of the day with what to wear, and the coordinates (`Forecast`) |
+| `get_nowcast(latitude, longitude)` | rain expected in the next hour, minute by minute, on a scale without a unit (`RainMinute`) |
 | `get_station(user)` | the newest measurements of a user's station (`Station`) |
 | `get_observations()` | observations on the map in the last hour or so (`Observation`) |
 | `get_radar_image()` | the latest radar image, as the bytes of a JPEG file |
