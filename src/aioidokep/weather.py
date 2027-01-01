@@ -34,14 +34,17 @@ if TYPE_CHECKING:
 # The phenomena of the days by the name of Időkép's icon, because the text is free
 # wording. Only icons that were seen; "kod" and "nagymennyisegu_eso" ("Sok eső") are
 # from the website, which uses the same names. Any other one is "general", never a
-# guess from its text.
+# guess from its text. A Mediterranean cyclone is known but fits none of the types: it
+# is no front, and it may bring rain, snow or wind.
 PHENOMENON_TYPES: dict[str, str] = {
     "hidegfront_eros_szel": "cold_front",
     "hidegfront_fejfajas": "cold_front",
     "kod": "fog",
+    "mediterran_ciklon": "general",
     "melegfront_fejfajas": "warm_front",
     "nagymennyisegu_eso": "rain",
     "szeles_nap": "wind",
+    "viharos_szel": "wind",
 }
 # The file name in an address, without the extension and the query.
 _ICON_NAME = re.compile(r"^(?:[^?#]*/)?([^/?#.]*).*$", re.DOTALL)
